@@ -2,6 +2,7 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>WMS VegXpress — Tabulador con escaneo (demo v2)</title>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <style>
 :root{--verde:#178a52;--oscuro:#0f3d27;--fondo:#eef6f1;--rojo:#c0392b;--amarillo:#8a5a00}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--fondo);color:#173126}
@@ -23,6 +24,7 @@ button.sec{background:#e3efe7;color:var(--oscuro)}.grid{display:grid;grid-templa
 <h2>La idea, sin retrabajo</h2>
 <p class="small">La etiqueta no trae producto ni pesos, pero su código <strong>7445N-1</strong> sí trae tres datos escritos: folio <strong>7445</strong>, certificación <strong>N</strong> y tarima <strong>1</strong>. Al escanearlo primero, el tabulador llena esos tres solo y les asigna el resto. En la tarima 2 del mismo grupo hereda producto, fecha, tipo de caja y tipo de tarima: solo capturas peso bruto y cajas.</p>
 <video id="cam" playsinline></video>
+<div id="reader"></div>
 <button id="btnCam" class="sec" type="button">Escanear etiqueta con la cámara</button>
 <label for="codigo">O escribe el código para probar</label>
 <input id="codigo" autocomplete="off" placeholder="7445N-1">
@@ -154,17 +156,17 @@ $('btnRegistrar').onclick=()=>{
 };
 $('btnReset').onclick=()=>{registros=[];actual=null;guardar();$('tabulador').hidden=true;
   $('visibilidad').innerHTML='<p class="small">Demo reiniciada. Prueba 7445N-1.</p>';mostrar('Demo reiniciada.','ok')};
+let escaner=null;
 $('btnCam').onclick=async()=>{
-  if(!('BarcodeDetector' in window)){mostrar('Este navegador no trae lector integrado; escribe el código a mano para probar. En el sistema real se usa la librería de escaneo que ya probaste.','warn');return}
+  if(typeof Html5Qrcode==='undefined'){mostrar('No cargó la librería de escaneo. Revisa tu conexión o escribe el código a mano.','warn');return}
   try{
-    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
-    const v=$('cam');v.srcObject=stream;v.style.display='block';await v.play();
-    const detector=new BarcodeDetector({formats:['code_128','code_39','ean_13','upc_a']});
-    const tick=async()=>{const codes=await detector.detect(v).catch(()=>[]);
-      if(codes.length){stream.getTracks().forEach(t=>t.stop());v.style.display='none';usarCodigo(codes[0].rawValue);return}
-      if(v.srcObject)requestAnimationFrame(tick)};
-    tick();
-  }catch(e){mostrar('No se pudo abrir la cámara. Escribe el código a mano para probar.','warn')}
+    if(!escaner)escaner=new Html5Qrcode('reader',{formatsToSupport:[Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.EAN_13,Html5QrcodeSupportedFormats.UPC_A]});
+    if(escaner.isScanning){await escaner.stop();mostrar('Cámara detenida.','ok');return}
+    mostrar('Abriendo cámara... apunta al código de barras de la etiqueta.','ok');
+    await escaner.start({facingMode:'environment'},{fps:10,qrbox:{width:280,height:120}},
+      async txt=>{try{await escaner.stop()}catch(e){} usarCodigo(txt)},
+      ()=>{});
+  }catch(e){mostrar('No se pudo abrir la cámara. Revisa que el navegador tenga permiso de cámara, o escribe el código a mano.','warn')}
 };
 pintar();
 </script></body></html>
